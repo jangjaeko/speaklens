@@ -53,3 +53,15 @@ Concepts learned, problems I got stuck on, and how they were solved.
 - **Fix:** Restart the server.
 - **Lesson:** After creating a new top-level folder under `app/`, restart `bin/dev`.
   Check with `bin/rails runner 'puts Rails.autoloaders.main.dirs'`.
+
+## 2026-11-02 — CI failed on code I hadn't touched
+
+- **Problem:** `scan_ruby` failed after a push, and Render's `checksPass` setting held back the
+  deploy. All tests passed.
+- **Why:** `bin/bundler-audit` compares `Gemfile.lock` with an advisory database that keeps
+  growing. New advisories had been published for gems we already used (`rack`, `nokogiri`,
+  `loofah`, `rails-html-sanitizer`, `addressable`), so CI can fail with no related code change.
+- **Fix:** `bundle update --conservative <gems>` updates only the named gems, then re-run
+  `bin/bundler-audit` and the tests.
+- **Lesson:** Run `bin/bundler-audit` locally before pushing; `bin/rubocop` and `bin/brakeman`
+  alone don't cover it.
