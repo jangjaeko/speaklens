@@ -65,3 +65,16 @@ Concepts learned, problems I got stuck on, and how they were solved.
   `bin/bundler-audit` and the tests.
 - **Lesson:** Run `bin/bundler-audit` locally before pushing; `bin/rubocop` and `bin/brakeman`
   alone don't cover it.
+
+## 2026-12-02 — A month later, CI failed again for the same reason, plus two more
+
+- **Gems:** new advisories for Rails itself (8.1.4 → 8.1.4.1), Puma, msgpack and
+  websocket-driver. Same fix: `bundle update --conservative`.
+- **Brakeman must be the latest version.** `bin/brakeman` adds `--ensure-latest`, so CI fails
+  as soon as a newer Brakeman is released, even with zero warnings.
+- **Ruby itself had a CVE.** Brakeman flagged Ruby 4.0.9. Upgrading Ruby means changing
+  three places together: `.ruby-version` (local + CI), `ARG RUBY_VERSION` in the `Dockerfile`
+  (production image), and installing it locally (`mise install ruby@4.0.10`).
+- **My mistake:** I ran `bin/bundler-audit` before pushing, it reported vulnerabilities, and
+  the same command line pushed anyway because I chained it with `;`. Chain checks with `&&`
+  so a failing check stops the push.
