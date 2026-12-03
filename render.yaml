@@ -26,9 +26,9 @@ services:
       # Run Solid Queue inside the Puma process (no separate worker service).
       - key: SOLID_QUEUE_IN_PUMA
         value: "true"
-      # One Puma process fits comfortably in 512 MB alongside Solid Queue.
+      # 0 = Puma single mode: one process, no cluster master. "1" meant a master plus a worker.
       - key: WEB_CONCURRENCY
-        value: "1"
+        value: "0"
 
 databases:
   - name: speaklens-db

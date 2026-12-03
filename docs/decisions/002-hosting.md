@@ -91,3 +91,19 @@ is also a privacy feature (CLAUDE.md §7).
 - https://render.com/docs/free
 - https://render.com/docs/web-services (port binding)
 - https://render.com/docs/postgresql-creating-connecting (multiple databases in one instance)
+
+## Update (2026-12-03): out of memory
+
+Render reported "Ran out of memory (used over 512MB)" while a 45-minute recording was being
+processed. With `WEB_CONCURRENCY=1` Puma ran in cluster mode (a master plus one worker), and
+the Solid Queue plugin forked a supervisor, a worker, a dispatcher and a scheduler: six Ruby
+processes of roughly 200 MB each, plus about 56 MB per process once the Claude SDK loaded.
+
+- `solid_queue_mode :async` in `config/puma.rb` runs Solid Queue's worker, dispatcher and
+  scheduler as threads inside the Puma process instead of forked processes.
+- `WEB_CONCURRENCY=0` runs Puma in single mode.
+
+That leaves one Ruby process. The trade-off is that a slow job now shares the process (and
+Ruby's GVL) with web requests; jobs here mostly wait on network I/O, which releases the GVL.
+If memory still runs out, move jobs to a separate Render worker or a larger instance.
+
