@@ -37,6 +37,40 @@ class Recording < ApplicationRecord
     user.max_recording_minutes * AUDIO_SIZE_PER_MINUTE + AUDIO_SIZE_HEADROOM
   end
 
+  # A recording still "in progress" this long after its last update was almost certainly
+  # orphaned: the process running its job was killed (e.g. out of memory or a deploy).
+  STUCK_AFTER = 15.minutes
+  MAX_RECOVERY_ATTEMPTS = 2
+
+  scope :stuck, -> { where(status: %i[uploaded transcribing analyzing]).where(updated_at: ...STUCK_AFTER.ago) }
+
+  # The audio may be gone even if the attachment record exists: Render's disk is wiped on restart.
+  def audio_available?
+    audio.attached? && audio.blob.service.exist?(audio.key)
+  end
+
+  # Restarts the job a killed process abandoned, or marks the recording failed if it can't.
+  def recover
+    job = recovery_job
+    if job
+      update!(status: (analyzing? ? :analyzing : :uploaded), recovery_attempts: recovery_attempts + 1)
+      job.perform_later(self)
+    else
+      update!(status: :failed, error_message: recovery_failure_message)
+    end
+  end
+
+  # The user's "Try again" after a failed transcription, while the audio still exists.
+  def retryable?
+    failed? && utterances.none? && audio_available?
+  end
+
+  def retry_transcription
+    return false unless retryable?
+
+    update(status: :uploaded, error_message: nil, recovery_attempts: 0)
+  end
+
   # Speaker numbers that appear in the transcript, e.g. [0, 1].
   def speakers
     utterances.reorder(:speaker).distinct.pluck(:speaker)
@@ -65,6 +99,24 @@ class Recording < ApplicationRecord
   end
 
   private
+    def recovery_job
+      return if recovery_attempts >= MAX_RECOVERY_ATTEMPTS
+
+      if analyzing?
+        AnalyzeRecordingJob
+      elsif audio_available?
+        TranscribeRecordingJob
+      end
+    end
+
+    def recovery_failure_message
+      if recovery_attempts >= MAX_RECOVERY_ATTEMPTS
+        "Processing kept stopping. Please try again later."
+      else
+        "The audio was lost before it could be transcribed. Please upload it again."
+      end
+    end
+
     def record_consent_time
       self.consent_confirmed_at ||= Time.current
     end
