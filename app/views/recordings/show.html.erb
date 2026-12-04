@@ -21,7 +21,14 @@
       <dt class="font-medium">Error</dt>
       <dd class="text-red-500"><%= @recording.error_message %></dd>
     <% end %>
+  </dl>
 
+  <% if @recording.retryable? %>
+    <%= button_to "Try again", recording_retry_path(@recording),
+          class: "mt-4 rounded-md px-3.5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium cursor-pointer" %>
+  <% end %>
+
+  <dl class="mt-6 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
     <dt class="font-medium">Delete audio after transcription</dt>
     <dd><%= @recording.delete_audio_after_transcription? ? "Yes" : "No" %></dd>
 
