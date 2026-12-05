@@ -78,3 +78,21 @@ Concepts learned, problems I got stuck on, and how they were solved.
 - **My mistake:** I ran `bin/bundler-audit` before pushing, it reported vulnerabilities, and
   the same command line pushed anyway because I chained it with `;`. Chain checks with `&&`
   so a failing check stops the push.
+
+## 2026-12-04 — Dependabot was already running, and found what bundler-audit missed
+
+- **Surprise 1:** `rails new` had already created `.github/dependabot.yml`. Dependabot had been
+  opening weekly update PRs for a month, and nobody was reading them.
+- **Surprise 2:** Turning on Dependabot *security alerts* (a repo setting, off by default)
+  immediately reported 14 advisories for `addressable`. `bin/bundler-audit` said "No
+  vulnerabilities found" at the same moment.
+- **Why:** they read different databases. bundler-audit uses `rubysec/ruby-advisory-db`;
+  GitHub uses its own GitHub Advisory Database. A new advisory can reach one before the other.
+  Running both means finding out before CI breaks.
+- **Merging stale PRs:** each Dependabot PR's CI ran against an old `main`, and every merge
+  changes `Gemfile.lock` for the others. Instead of merging them one by one, I ran
+  `bundle update --conservative <gems>` locally, ran every check on current code, and pushed.
+  Dependabot closes PRs whose update already landed.
+- **A test suite with fakes doesn't test the gem.** The `anthropic` 2.3 → 2.17 update passed
+  all tests because tests never call Claude. One real analysis call confirmed that the beta
+  options (`output_config`, `fallbacks`) still work.
